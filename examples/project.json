@@ -1,0 +1,10 @@
+{
+  "name": "Order processing service (fictional practice example)",
+  "goal": "Accept orders and process them asynchronously during traffic spikes.",
+  "role": "Implemented the API and background worker in this fictional example.",
+  "architecture": ["Client submits an order to an HTTP API", "API puts a job on a queue", "Worker processes the job and writes order status to a database"],
+  "decisions": ["Used a queue to buffer bursts of incoming orders"],
+  "challenges": [],
+  "outcomes": [],
+  "unknowns": ["Queue technology", "Delivery guarantees", "Retry policy", "Measured throughput"]
+}

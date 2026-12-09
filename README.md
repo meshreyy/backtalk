@@ -4,7 +4,60 @@ A voice interviewer that challenges you to explain a project you actually built.
 
 Backtalk is an interview-practice project and a way to learn how real-time voice agents work. You give it a grounded description of a project—your role, architecture, decisions, and challenges—and it conducts a spoken technical interview, asking relevant follow-up questions based on your answers.
 
-> **Status:** Planning. This repository currently contains the project brief and roadmap; the application has not been implemented yet.
+> **Status:** First text CLI implemented. Voice and real-time sessions are planned.
+
+## Run the first milestone
+
+Requires Python 3.9+; no third-party packages are needed. From the repository root:
+
+```sh
+python3 -m backtalk --demo --questions 3
+```
+
+Demo mode uses scripted follow-ups to exercise the flow offline. It does not
+evaluate answers or demonstrate LLM quality.
+
+For adaptive questions, set `OPENAI_API_KEY` in your shell environment, then run:
+
+```sh
+python3 -m backtalk --profile examples/project.json --questions 5
+```
+
+The default model is `gpt-4.1-mini`; change it with `--model` or `OPENAI_MODEL`.
+To use Groq instead, set `GROQ_API_KEY` in your shell and run:
+
+```sh
+python3 -m backtalk --provider groq --questions 5
+```
+
+Groq defaults to `openai/gpt-oss-20b`; override with `--model` or
+`GROQ_MODEL`. This adapter uses Groq's
+[Chat Completions API](https://console.groq.com/docs/api-reference).
+Project context and answers are sent to the selected provider. Groq requests
+do not use the OpenAI-specific response storage setting.
+
+API calls may incur charges. The CLI does not automatically load `.env` files.
+Copy `examples/project.json` and replace the fictional example with sanitized
+facts from your own project. `name`, `goal`, and `role` are required nonempty
+strings; the other fields supply optional context. Choose a focus with
+`--focus "failure handling"`. Type `/quit` or press Ctrl+C to stop.
+
+When using OpenAI, each answer is sent with the project and conversation history to its
+[Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create).
+Requests set `store: false`; that setting does not imply zero provider retention.
+The app keeps conversation state in memory and writes no transcripts locally.
+Post-interview feedback, topic tracking beyond conversation history, and audio
+are not implemented yet. Grounding is prompted behavior, not a factual guarantee.
+
+### How the code fits together
+
+- `backtalk/core.py`: interview policy, conversation history, question limit,
+  and answer validation. This can later be called by a voice session.
+- `backtalk/providers.py`: OpenAI HTTP adapter and the offline demo adapter.
+- `backtalk/__main__.py`: terminal input/output and retry/quit controls.
+- `examples/project.json`: explicitly fictional starting profile.
+
+Run the local checks with `python3 -m unittest discover -s tests -v`.
 
 ## Problem statement
 
