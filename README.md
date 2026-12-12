@@ -98,39 +98,130 @@ interviewer. Review the target-role title in the page for each interview. The
 browser no longer accepts a server-wide `--profile`. `GROQ_MODEL` selects its language model;
 `GROQ_STT_MODEL` independently selects its speech recognition model.
 
-Under the hood:
+## How the browser build works
 
-1. Python serves only the files in `backtalk/web` on the loopback interface.
-2. `getUserMedia({audio: true})` requests a microphone stream after a click.
-3. `MediaRecorder` encodes that stream in a browser-supported audio format.
-4. Stop produces the final `dataavailable` event, followed by the `stop` event.
-5. JavaScript combines the chunks into a `Blob`, creates an object URL, and
-   assigns it to the HTML audio player. This URL refers to local memory.
-6. Microphone tracks are stopped. Replacing/discarding a clip revokes its URL.
+Backtalk is a **turn-based voice interview prototype**. The browser records one
+answer at a time. Groq converts the recording to text. You review that text and
+send it to the interviewer. The interviewer replies with text. It does not yet
+speak its questions or stream audio in real time.
 
-For transcription, the browser POSTs raw audio bytes to `/api/transcribe`.
-Python validates the origin, content type, and size (24 MiB maximum), then
-builds a multipart upload for Groq's speech endpoint. The API key stays on
-the server. Groq returns JSON containing text, which Python forwards to the
-browser. The transcript is rendered as text, never HTML. `/api/transcribe` returns both
-`raw_text` and `text`: the latter removes isolated hesitation sounds such as
-"um", "umm", and "uh". Cleanup does not rewrite claims, remove negations or
-numbers, or strip words such as "like", "basically", or "I think". The original
-is visible in a disclosure with **Use original wording**. Review/edit before
-submission; only the reviewed text is used as the candidate's answer. There is
-no extra LLM cleanup request, and feedback must not score fillers from cleaned text. Uploads are processed
-in memory; the app writes neither audio nor transcripts to disk. Submitted answers become
-part of the in-memory interview history. Discard or
-record again cancels the browser's pending request and ignores stale results;
-an already-started provider request may still complete.
+### System map
 
-Recordings live in tab memory; only an explicit download saves a file.
-Microphone permission requires localhost or HTTPS and a supported browser.
-If permission is denied, allow the microphone in the browser's site settings.
-Manual verification: record/play, record again, discard, deny permission, and
-confirm the microphone indicator turns off after Stop. Then transcribe a short
-spoken clip, retry an error, and discard/re-record while a request is pending.
-Real microphone capture and live Groq transcription need testing on your device.
+```mermaid
+flowchart LR
+  subgraph Browser[Browser · user controls each step]
+    Resume[Resume file]
+    Review[Review project and role]
+    Mic[Microphone]
+    Clip[Local audio clip]
+    Edit[Editable transcript]
+    Screen[Question and feedback]
+  end
+
+  subgraph Local[Python server · localhost]
+    Parse[Parse resume]
+    Sessions[In-memory interview session]
+    Clean[Remove isolated hesitation sounds]
+    Check[Check feedback quotes]
+  end
+
+  subgraph Groq[Groq APIs]
+    LLM[Chat model]
+    STT[Speech-to-text model]
+  end
+
+  Resume -->|resume text| Parse
+  Parse -->|draft projects and role| Review
+  Review -->|approved context| Sessions
+  Mic -->|MediaRecorder| Clip
+  Clip -->|audio upload| STT
+  STT -->|transcript| Clean
+  Clean --> Edit
+  Edit -->|only after Send answer| Sessions
+  Sessions -->|question, intent check, feedback| LLM
+  LLM -->|text result| Sessions
+  Sessions -->|next question| Screen
+  Sessions -->|report JSON| Check
+  Check -->|grounded feedback| Screen
+```
+
+The Python server receives browser requests and coordinates the APIs. The
+browser keeps the microphone recording and playback local until you choose to
+transcribe. The API key stays in the server process; it is not sent to the
+browser.
+
+### One answer, step by step
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant Page as Browser page
+  participant App as Python server
+  participant STT as Groq speech model
+  participant LLM as Groq chat model
+
+  You->>Page: Record, then Stop
+  Page->>Page: MediaRecorder makes a local audio Blob
+  You->>Page: Choose Transcribe
+  Page->>App: POST /api/transcribe (audio bytes)
+  App->>STT: Multipart audio request
+  STT-->>App: Transcript text
+  App-->>Page: Cleaned text and original text
+  You->>Page: Review or edit, then Send answer
+  Page->>App: POST /api/interview/answer (reviewed text)
+  App->>LLM: Classify intent; then answer, clarify, or ask a follow-up
+  LLM-->>App: Structured intent or next question
+  App-->>Page: Updated conversation
+```
+
+If the transcript is a question, the interviewer answers it and keeps the
+interview open. If it is unclear, it asks you to rephrase. Only an answer
+increases the answer count. Five answers is a suggested target; you choose when
+to finish.
+
+### Resume to interview
+
+1. The server reads PDF, DOCX, or TXT text in memory.
+2. Groq proposes project details and a target role that appear in the resume.
+3. Python checks project evidence against resume text. The page shows the draft
+   for your review; you can edit it or add a missing project.
+4. Start creates an interview session with the reviewed project and role title.
+   The first question is fixed: “What does your project do?” Later questions
+   use your answers and the selected project context.
+
+### The important terms
+
+| Term | What it means here |
+| --- | --- |
+| **MediaRecorder** | Browser API that captures microphone audio after you click Record. |
+| **Blob** | The audio clip held in browser memory so you can play it back. |
+| **STT** | Speech-to-text: Groq turns the audio clip into a transcript. |
+| **Turn** | One reviewed transcript sent as an answer or question. |
+| **Session** | Server-memory state for one interview: project, role, and conversation. |
+| **Grounding** | Questions use the reviewed project and what you said; missing facts should prompt a question, not a guess. |
+
+### Where the work lives
+
+| File | Responsibility |
+| --- | --- |
+| `backtalk/web/recorder.js` | Recording, playback, transcription requests, and interview controls. |
+| `backtalk/web/onboarding.js` | Resume upload, project review, and role review. |
+| `backtalk/recorder.py` | Local HTTP routes and input validation. |
+| `backtalk/resumes.py` | Resume parsing, project extraction, and evidence checks. |
+| `backtalk/sessions.py` | Turn classification, follow-ups, session memory, and feedback. |
+| `backtalk/transcription.py` | Audio upload to Groq and transcript cleanup. |
+| `backtalk/providers.py` | Groq and OpenAI model adapters. |
+| `backtalk/core.py` | Interview rules and conversation logic shared with the CLI. |
+
+### Current boundaries
+
+- Sessions are held in Python memory for up to one hour. A server restart clears them.
+- Resume files, recordings, and transcripts are not written to disk by the app.
+- The transcript and project profile are sent to Groq only when you request the
+  related action. Provider data policies apply.
+- Feedback is practice guidance, not a hiring verdict or a verified skills test.
+- The interviewer returns text. Text-to-speech, live streaming, and persistent
+  accounts are not implemented yet.
 
 ### Text interview
 
