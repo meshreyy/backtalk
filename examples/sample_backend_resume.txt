@@ -1,0 +1,16 @@
+SAMPLE RESUME — FICTIONAL CANDIDATE
+
+PROJECT: Order Book Liquidity Manager
+Goal: Demonstration service for a perpetual futures exchange. It monitors buy
+and sell liquidity and adds clearly marked demo orders when one side falls below
+a configured threshold. Demo orders are not real customer orders.
+Role: I implemented the liquidity monitor and the demo-order replenishment
+logic. I did not build the exchange matching engine.
+Architecture: A Python worker reads order-book snapshots from a local event
+stream, calculates the gap between buy and sell depth, and writes demo orders
+to a sandbox order API. The demo runs against generated data.
+Decision: I kept the replenishment threshold configurable so the demo could
+show how behavior changes at different liquidity levels.
+Challenge: I had to avoid adding duplicate demo orders when the same snapshot
+was processed more than once. I used an idempotency key based on the snapshot
+identifier and side of the book.

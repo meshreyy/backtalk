@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050812">
+  <title>Backtalk · Voice lab</title>
+  <link rel="stylesheet" href="style.css?v=20261213">
+  <script src="recorder.js" defer></script>
+  <script src="onboarding.js" defer></script>
+  <script src="visuals.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <main>
+    <header class="site-nav">
+      <a class="brand" href="#top" aria-label="Backtalk home">backtalk<span class="brand-mark"> / voice lab</span></a>
+      <nav aria-label="Interview steps">
+        <a href="#step-resume"><span>01</span> Resume</a>
+        <a href="#step-interview"><span>02</span> Interview</a>
+        <a href="#step-interview"><span>03</span> Voice</a>
+      </nav>
+      <span class="connection"><i></i> PRIVATE SESSION</span>
+    </header>
+
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> A VOICE INTERVIEW, GROUNDED IN YOUR WORK</p>
+        <h1 id="hero-title">Make your<br>work <em>resonate.</em></h1>
+        <p class="hero-description">A thoughtful interviewer for the projects you’ve actually built. Speak naturally. Find the details worth telling.</p>
+        <a class="hero-link" href="#step-resume">Begin your session <span aria-hidden="true">↘</span></a>
+        <p class="hero-footnote">YOUR PROJECT · YOUR PACE · ONE QUESTION AT A TIME</p>
+      </div>
+      <div class="orb-stage" aria-hidden="true">
+        <div class="orb-halo"></div>
+        <canvas id="particle-orb"></canvas>
+        <div class="orb-caption glass-panel"><span class="signal-dot"></span><span>Listening for the story<br>behind the system.</span><span class="caption-mark">✳</span></div>
+        <div class="hero-audio-card glass-panel"><span class="audio-card-label">VOICE INPUT <i></i></span><div class="mini-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span class="audio-card-foot">READY WHEN YOU ARE</span></div>
+        <div class="orb-coordinate">FIG. 01 <span>VOICE / MEMORY / SIGNAL</span></div>
+      </div>
+      <a class="scroll-cue" href="#step-resume"><span></span> SCROLL TO BEGIN</a>
+    </section>
+
+    <div class="journey-intro reveal">
+      <p class="eyebrow"><span class="eyebrow-line"></span> A SMALL, CLEAR SEQUENCE</p>
+      <p>First, give the interviewer context.<br>Then make the conversation yours.</p>
+    </div>
+
+    <section class="workflow-step reveal" id="step-resume" aria-label="Step one: resume and project setup">
+      <div class="step-rail"><span>01</span><i></i><span>CONTEXT</span></div>
+      <div class="step-content">
+        <div class="step-heading">
+          <p class="eyebrow">START WITH WHAT YOU’VE BUILT</p>
+          <h2>Your work,<br><em>in context.</em></h2>
+          <p class="section-intro">Add your resume, choose one project, and shape the role you’re preparing for.</p>
+        </div>
+        <div class="glass-panel workflow-panel">
+          <div class="panel-kicker"><span>01 / 03</span><span>RESUME → PROJECT</span></div>
+          <h3>Bring your resume</h3>
+          <p class="muted">We’ll find the projects. You decide what’s accurate.</p>
+          <label for="resume-file">Resume <span>PDF, DOCX, or TXT · up to 5 MiB</span></label>
+          <input id="resume-file" type="file" accept=".pdf,.docx,.txt">
+          <button id="extract-projects" class="button button-secondary" type="button">Find my projects <span aria-hidden="true">↗</span></button>
+          <p class="privacy-note">Your file is parsed in memory. Its text is sent to Groq for extraction and isn’t saved here.</p>
+          <p id="resume-status" class="live-status" role="status" aria-live="polite">Upload a text-based resume to begin. Scanned PDFs need OCR first.</p>
+
+          <div id="project-review" class="review-area" hidden>
+            <div class="substep-heading"><span>02 / 03</span><h3>Choose and review</h3></div>
+            <label for="project-select">Projects found</label>
+            <select id="project-select"><option value="">Select a project</option></select>
+            <button id="add-project" class="text-button" type="button">+ Add a missed project</button>
+            <div id="project-fields" hidden>
+              <p class="privacy-note">Extraction is a draft. Correct it or add context; blank means the resume didn’t say.</p>
+              <label for="project-name">Project name <span>required</span></label><input id="project-name" maxlength="6000" required>
+              <label for="project-goal">What does it do? <span>required</span></label><textarea id="project-goal" rows="3" maxlength="6000" required></textarea>
+              <label for="project-role">What did you personally build? <span>optional</span></label><textarea id="project-role" rows="2" maxlength="6000"></textarea>
+              <label for="project-architecture">How does it work? <span>components and technologies</span></label><textarea id="project-architecture" rows="3" maxlength="6000"></textarea>
+              <label for="project-decisions">Decisions and challenges <span>optional</span></label><textarea id="project-decisions" rows="2" maxlength="6000"></textarea>
+              <details><summary>See supporting resume excerpt</summary><p id="project-source"></p></details>
+              <p class="privacy-note">Your edits shape this interview. They don’t change a session already in progress.</p>
+            </div>
+
+            <div class="substep-heading role-heading"><span>03 / 03</span><h3>Review the target role</h3></div>
+            <p class="muted">We look for a role title in your resume. Check it here and edit it if needed.</p>
+            <label for="role-brief">Target role <span>one role title</span></label>
+            <input id="role-brief" type="text" maxlength="120" placeholder="For example: Frontend Engineer" required>
+            <p id="role-status" class="live-status" role="status" aria-live="polite">Upload your resume to look for a role title.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="workflow-step reveal" id="step-interview" aria-label="Step two: interview and feedback">
+      <div class="step-rail"><span>02</span><i></i><span>CONVERSATION</span></div>
+      <div class="step-content interview-step-content">
+        <div class="step-heading interview-heading">
+          <p class="eyebrow">FOLLOW THE THREAD</p>
+          <div><h2>One question.<br><em>Then another.</em></h2><p class="section-intro">Your next question and voice controls stay together here. Ask a question whenever you need to; the agent will understand the difference.</p></div>
+        </div>
+        <div class="live-workspace">
+          <div class="glass-panel workflow-panel interview-panel">
+            <div class="panel-kicker"><span>02 / 03</span><span>INTERVIEW SESSION</span></div>
+            <div class="playback-heading"><h3>Your project interview</h3><button id="start-interview" class="button button-secondary" type="button">Start interview <span aria-hidden="true">↗</span></button></div>
+            <p id="interview-status" class="live-status" role="status" aria-live="polite">Review a project and role above, then start your interview.</p>
+            <article class="current-question" aria-live="polite" aria-atomic="true"><span class="current-question-label"><i></i> INTERVIEWER ASKS</span><p id="current-question">Start the interview to see your first question.</p></article>
+            <details class="conversation-history"><summary>Conversation history</summary><ol id="conversation" aria-label="Conversation"></ol></details>
+            <div class="interview-actions">
+              <div><span class="soft-limit"><i></i> FIVE ANSWERS SUGGESTED</span><p class="privacy-note">Continue or finish when you’re ready.</p></div>
+              <button id="finish-interview" class="button button-quiet" type="button" disabled>Finish &amp; get feedback <span aria-hidden="true">↗</span></button>
+            </div>
+            <section id="feedback-panel" class="feedback-panel" hidden aria-label="Interview feedback">
+              <div class="feedback-heading"><div><p class="eyebrow">AFTER THE INTERVIEW</p><h3>A few takeaways</h3></div></div>
+              <p class="feedback-intro">A couple of useful points from your answers.</p>
+              <div id="feedback" class="feedback-grid"></div>
+            </section>
+          </div>
+          <section class="recorder glass-panel voice-workspace" id="step-voice" aria-label="Step three: voice recorder">
+            <div class="voice-heading"><div class="panel-kicker"><span>03 / 03</span><span>YOUR VOICE</span></div><h3>Think out loud.</h3><p class="privacy-note">Record, listen, and send your response here.</p></div>
+          <div class="status-row"><span id="status" role="status" aria-live="polite">Ready when you are</span><span class="local"><i></i> RECORD · TRANSCRIBE</span></div>
+          <div class="voice-wave" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="display"><span id="indicator" aria-hidden="true">◉</span><output id="timer" aria-label="Recording duration">00:00</output></div>
+          <p class="prompt">Try: “What does my project do?”</p>
+          <div class="actions"><button id="record" type="button">● Record my voice</button><button id="stop" type="button" disabled>■ Stop</button></div>
+          <p id="hint" class="privacy-note">Your browser will ask for microphone access.</p>
+          <p id="error" role="alert" hidden></p>
+          <div id="playback" class="playback-area" hidden>
+            <div class="playback-heading"><h3>Your recording</h3><button id="discard" class="text-button" type="button">Discard</button></div>
+            <audio id="audio" controls aria-label="Play your recording"></audio>
+            <a id="download" download>Download recording</a>
+            <div class="transcription-actions"><button id="transcribe" class="button button-secondary" type="button" disabled>Transcribe with Groq <span aria-hidden="true">↗</span></button><p class="privacy-note">Clicking Transcribe sends this clip to Groq for speech recognition.</p></div>
+            <p id="transcript-status" class="live-status" role="status" aria-live="polite"></p>
+            <section id="transcript-panel" class="transcript-panel" hidden aria-label="Transcript">
+              <h3>Your transcript</h3>
+              <label for="transcript">Review or edit your answer</label>
+              <textarea id="transcript" rows="4" maxlength="12000"></textarea>
+              <button id="send-answer" class="button button-primary" type="button" disabled>Send answer <span aria-hidden="true">↗</span></button>
+              <details><summary>Original transcript</summary><p id="raw-transcript"></p><button id="restore-transcript" class="text-button" type="button">Use original wording</button></details>
+              <p class="privacy-note">We remove isolated hesitation sounds without rewriting your answer. Check the wording before sending.</p>
+            </section>
+          </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <footer><a class="brand" href="#top">backtalk<span class="brand-mark"> / voice lab</span></a><p><strong>You control when audio is sent.</strong> Recording and playback stay local. Transcribe sends the clip to Groq; provider data policies apply. Sending an answer shares its text, reviewed project, and target-role title with Groq. Interview history stays in server memory for up to an hour and is cleared on restart; nothing is saved to disk.</p></footer>
+    <noscript>This recorder needs JavaScript enabled.</noscript>
+  </main>
+</body>
+</html>

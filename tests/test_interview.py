@@ -51,11 +51,39 @@ class InterviewTests(unittest.TestCase):
         request = open_url.call_args[0][0]
         self.assertEqual(request.full_url, "https://api.groq.com/openai/v1/chat/completions")
         self.assertEqual(request.get_header("User-agent"), "Backtalk/0.1")
+        self.assertEqual(json.loads(request.data)["max_completion_tokens"], 8192)
         self.assertEqual(json.loads(request.data)["messages"], [
             {"role": "system", "content": "policy"}] + messages)
         response.read.return_value = b'{"choices": []}'
         with self.assertRaises(RuntimeError):
             model.respond("policy", messages)
+
+    @patch("urllib.request.urlopen")
+    def test_groq_reasoning_budget_and_incomplete_results(self, open_url):
+        response = open_url.return_value.__enter__.return_value
+        model = GroqModel("test", "openai/gpt-oss-20b")
+        for reason, content, expected in [
+            ("length", "partial JSON", "token limit"),
+            ("stop", "", "without answer text"),
+            ("content_filter", "", "declined"),
+            ("tool_calls", None, "did not finish")]:
+            with self.subTest(reason=reason):
+                response.read.return_value = json.dumps({"choices": [{"finish_reason": reason,
+                    "message": {"content": content}}]}).encode()
+                with self.assertRaisesRegex(RuntimeError, expected):
+                    model.respond("policy", [])
+        payload = json.loads(open_url.call_args[0][0].data)
+        self.assertEqual(payload["reasoning_effort"], "low")
+        self.assertFalse(payload["include_reasoning"])
+
+    @patch("urllib.request.urlopen")
+    def test_groq_json_mode_is_requested_for_extraction(self, open_url):
+        response = open_url.return_value.__enter__.return_value
+        response.read.return_value = json.dumps({"choices": [{"finish_reason": "stop",
+            "message": {"content": '{"projects":[]}'}}]}).encode()
+        GroqModel("test", "openai/gpt-oss-20b").respond_json("Extract", [])
+        payload = json.loads(open_url.call_args[0][0].data)
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
 
     @patch("urllib.request.urlopen")
     def test_groq_errors_are_actionable_without_echoing_body(self, open_url):

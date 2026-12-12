@@ -1,0 +1,5 @@
+Backend Software Engineer. Assess relevant skills in API and service design,
+data modeling, reliability, testing, debugging, performance, security, and
+engineering tradeoffs. Only assess areas this project gives the candidate a
+fair chance to explain. Ask what the candidate personally built; do not assume
+they owned the full system.
