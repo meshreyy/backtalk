@@ -123,7 +123,8 @@
           </div>
           <section class="recorder glass-panel voice-workspace" id="step-voice" aria-label="Step three: voice recorder">
             <div class="voice-heading"><div class="panel-kicker"><span>03 / 03</span><span>YOUR VOICE</span></div><h3>Think out loud.</h3><p class="privacy-note">Record, listen, and send your response here.</p></div>
-          <div class="status-row"><span id="status" role="status" aria-live="polite">Ready when you are</span><span class="local"><i></i> RECORD · TRANSCRIBE</span></div>
+          <div class="status-row"><span id="status" role="status" aria-live="polite">Ready when you are</span><span class="local"><i></i> LIVE WORDS · FINAL TEXT</span></div>
+          <div id="live-caption" class="live-caption" hidden aria-live="off"><span>LIVE TRANSCRIPT</span><p id="live-caption-text">Start speaking and your words will appear here.</p></div>
           <div class="voice-wave" aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
@@ -136,15 +137,15 @@
             <div class="playback-heading"><h3>Your recording</h3><button id="discard" class="text-button" type="button">Discard</button></div>
             <audio id="audio" controls aria-label="Play your recording"></audio>
             <a id="download" download>Download recording</a>
-            <div class="transcription-actions"><button id="transcribe" class="button button-secondary" type="button" disabled>Transcribe with Groq <span aria-hidden="true">↗</span></button><p class="privacy-note">Clicking Transcribe sends this clip to Groq for speech recognition.</p></div>
+            <div class="transcription-actions"><button id="transcribe" class="button button-secondary" type="button" disabled hidden>Retry transcription</button><p class="privacy-note">When you stop, the saved clip is sent to Groq once for the final transcript.</p></div>
             <p id="transcript-status" class="live-status" role="status" aria-live="polite"></p>
             <section id="transcript-panel" class="transcript-panel" hidden aria-label="Transcript">
               <h3>Your transcript</h3>
-              <label for="transcript">Review or edit your answer</label>
+              <label for="transcript">Final transcript</label>
               <textarea id="transcript" rows="4" maxlength="12000"></textarea>
               <button id="send-answer" class="button button-primary" type="button" disabled>Send answer <span aria-hidden="true">↗</span></button>
               <details><summary>Original transcript</summary><p id="raw-transcript"></p><button id="restore-transcript" class="text-button" type="button">Use original wording</button></details>
-              <p class="privacy-note">We remove isolated hesitation sounds without rewriting your answer. Check the wording before sending.</p>
+              <p class="privacy-note">We remove isolated hesitation sounds without rewriting your answer. Backtalk sends the final transcript automatically.</p>
             </section>
           </div>
           </section>
@@ -152,7 +153,7 @@
       </div>
     </section>
 
-    <footer><a class="brand" href="#top">backtalk<span class="brand-mark"> / voice lab</span></a><p><strong>You control when audio is sent.</strong> Recording and playback stay local. Transcribe sends the clip to Groq; provider data policies apply. Sending an answer shares its text, reviewed project, and target-role title with Groq. Interview history stays in server memory for up to an hour and is cleared on restart; nothing is saved to disk.</p></footer>
+    <footer><a class="brand" href="#top">backtalk<span class="brand-mark"> / voice lab</span></a><p><strong>You control when audio is sent.</strong> Recording and playback stay local while you speak. Live words use on-device recognition when your browser supports it. When you stop, the clip is sent to Groq once for a final transcript, then that text is sent to the interviewer automatically. Provider data policies apply. Interview history stays in server memory for up to an hour and is cleared on restart; nothing is saved to disk.</p></footer>
     <noscript>This recorder needs JavaScript enabled.</noscript>
   </main>
 </body>

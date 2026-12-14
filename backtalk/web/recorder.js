@@ -9,6 +9,13 @@ let chunks = [];
 let failed = false;
 let recordedBlob = null;
 let transcriptionRequest = null;
+let speechRecognition = null;
+let speechRecognitionDone = Promise.resolve();
+let resolveSpeechRecognitionDone = null;
+let recognitionSetupGeneration = 0;
+let stopRequested = false;
+let autoSendAfterTranscription = false;
+let transcriptSent = false;
 const transcribe = element("transcribe");
 let sessionId = null;
 let interviewBusy = false;
@@ -29,8 +36,8 @@ let rawTranscript = "";
 let clipSubmitted = false;
 
 function updateSendButton() {
-  sendAnswer.disabled = interviewBusy || interviewComplete || !element("transcript").value.trim();
-  sendAnswer.textContent = sessionId ? "Send answer" : "Start interview & send answer";
+  sendAnswer.disabled = interviewBusy || interviewComplete || transcriptSent || !element("transcript").value.trim();
+  sendAnswer.textContent = transcriptSent ? "Answer sent" : sessionId ? "Send answer" : "Start interview & send answer";
   finishInterview.disabled = !sessionId || !answersReceived || interviewBusy || interviewComplete || recorder?.state === "recording";
 }
 
@@ -180,7 +187,7 @@ function renderInterview(result) {
     ? `Interview complete. You answered ${result.answered} questions.`
     : result.ready_to_finish
       ? `${result.answered} answers complete. Suggested target reached. Continue, ask a question, or finish for feedback.`
-      : `${result.answered} answers so far · suggested target ${result.limit}. Record, transcribe, then send your answer.`;
+      : `${result.answered} answers so far · suggested target ${result.limit}. Record once; your final transcript is sent automatically when you stop.`;
   updateSendButton();
 }
 
@@ -297,7 +304,7 @@ sendAnswer.addEventListener("click", async () => {
     updateInterviewerSpeech(result);
     pendingTurn = null;
     clipSubmitted = true;
-    element("transcript").value = "";
+    transcriptSent = true;
     element("current-question").scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "center"
@@ -305,7 +312,7 @@ sendAnswer.addEventListener("click", async () => {
     element("transcript-status").textContent = result.last_intent === "question"
       ? "I understood that as a question. It didn’t count as an answer; record your response when ready."
       : result.last_intent === "unclear"
-        ? "I wasn’t sure whether that was an answer. Please rephrase and send it again."
+        ? "I wasn’t sure whether that was an answer. Record a clearer response when you’re ready."
         : "Answer sent. Record your next answer when ready.";
   } catch (error) {
     element("interview-status").textContent = "Couldn’t get a follow-up. Retry Send answer, or start a new interview.";
@@ -316,8 +323,8 @@ sendAnswer.addEventListener("click", async () => {
     record.disabled = !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
     element("discard").disabled = false;
     transcribe.disabled = !recordedBlob || recordedBlob.size > MAX_AUDIO_BYTES;
-    element("transcript").disabled = false;
-    element("restore-transcript").disabled = false;
+    element("transcript").disabled = transcriptSent;
+    element("restore-transcript").disabled = transcriptSent;
     updateSendButton();
   }
 });
@@ -330,7 +337,7 @@ element("restore-transcript").addEventListener("click", () => {
 
 finishInterview.addEventListener("click", async () => {
   if (finishInterview.disabled) return;
-  if (pendingTurn || element("transcript").value.trim() || (recordedBlob && !clipSubmitted)) {
+  if (pendingTurn || (!transcriptSent && element("transcript").value.trim()) || (recordedBlob && !clipSubmitted)) {
     showError("Send your current answer or question before finishing, or discard the unsent recording.");
     return;
   }
@@ -357,8 +364,8 @@ finishInterview.addEventListener("click", async () => {
     record.disabled = !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
     transcribe.disabled = !recordedBlob || recordedBlob.size > MAX_AUDIO_BYTES;
     element("discard").disabled = false;
-    element("transcript").disabled = false;
-    element("restore-transcript").disabled = false;
+    element("transcript").disabled = transcriptSent;
+    element("restore-transcript").disabled = transcriptSent;
     updateSendButton();
   }
 });
@@ -375,8 +382,11 @@ function releaseMicrophone() {
 function clearPlayback() {
   if (transcriptionRequest) transcriptionRequest.abort();
   transcriptionRequest = null;
+  autoSendAfterTranscription = false;
   recordedBlob = null;
+  transcriptSent = false;
   transcribe.disabled = true;
+  transcribe.hidden = true;
   element("transcript").value = "";
   rawTranscript = "";
   clipSubmitted = false;
@@ -384,6 +394,8 @@ function clearPlayback() {
   updateSendButton();
   element("transcript-panel").hidden = true;
   element("transcript-status").textContent = "";
+  element("live-caption").hidden = true;
+  element("live-caption-text").textContent = "Start speaking and your words will appear here.";
   audio.pause();
   audio.removeAttribute("src");
   audio.load();
@@ -401,6 +413,92 @@ function showError(message) {
 function updateTimer() {
   const seconds = Math.floor((Date.now() - startedAt) / 1000);
   element("timer").textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function renderLiveTranscript(event) {
+  let finalText = "";
+  let interimText = "";
+  for (let index = 0; index < event.results.length; index += 1) {
+    const result = event.results[index];
+    const text = result[0]?.transcript || "";
+    if (result.isFinal) finalText += `${text} `;
+    else interimText += `${text} `;
+  }
+  const visibleText = `${finalText}${interimText}`.trim();
+  element("live-caption-text").textContent = visibleText || "Listening…";
+}
+
+async function startOnDeviceRecognition(audioTrack, generation) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition || !("processLocally" in Recognition.prototype)) return false;
+
+  const languages = [...new Set([navigator.language, "en-US", "en-GB"].filter(Boolean))];
+  let selectedLanguage = null;
+  if (typeof Recognition.available === "function" && typeof Recognition.install === "function") {
+    for (const language of languages) {
+      try {
+        let availability = await Recognition.available({langs: [language], processLocally: true});
+        if (generation !== recognitionSetupGeneration || stopRequested) return false;
+        if (availability === "downloadable") {
+          element("status").textContent = "Preparing on-device speech recognition…";
+          const installed = await Recognition.install({langs: [language]});
+          if (!installed) continue;
+          availability = "available";
+        }
+        if (availability === "available") {
+          selectedLanguage = language;
+          break;
+        }
+      } catch {
+        // Try another on-device language, then keep final Groq transcription available.
+      }
+    }
+    if (!selectedLanguage) return false;
+  } else selectedLanguage = languages[0] || "en-US";
+
+  if (generation !== recognitionSetupGeneration || stopRequested) return false;
+  const currentRecognition = new Recognition();
+  currentRecognition.lang = selectedLanguage;
+  currentRecognition.continuous = true;
+  currentRecognition.interimResults = true;
+  currentRecognition.processLocally = true;
+  currentRecognition.onresult = renderLiveTranscript;
+  currentRecognition.onerror = (event) => {
+    if (event.error !== "aborted" && event.error !== "no-speech") {
+      element("status").textContent = "Live words paused; final transcription will still run when you stop.";
+    }
+  };
+  speechRecognitionDone = new Promise((resolve) => { resolveSpeechRecognitionDone = resolve; });
+  currentRecognition.onend = () => {
+    if (speechRecognition === currentRecognition) speechRecognition = null;
+    if (recorder?.state === "recording" && !stopRequested && generation === recognitionSetupGeneration) {
+      speechRecognitionDone = new Promise((resolve) => { resolveSpeechRecognitionDone = resolve; });
+      setTimeout(() => {
+        if (recorder?.state !== "recording" || stopRequested || generation !== recognitionSetupGeneration) {
+          if (resolveSpeechRecognitionDone) resolveSpeechRecognitionDone();
+          return;
+        }
+        try {
+          speechRecognition = currentRecognition;
+          currentRecognition.start(audioTrack);
+        } catch {
+          speechRecognition = null;
+          if (resolveSpeechRecognitionDone) resolveSpeechRecognitionDone();
+          element("status").textContent = "Live words paused; final transcription will still run when you stop.";
+        }
+      }, 200);
+    } else if (resolveSpeechRecognitionDone) resolveSpeechRecognitionDone();
+  };
+  try {
+    speechRecognition = currentRecognition;
+    currentRecognition.start(audioTrack);
+    element("status").textContent = "Listening · live words stay on this device.";
+    return true;
+  } catch {
+    speechRecognition = null;
+    if (resolveSpeechRecognitionDone) resolveSpeechRecognitionDone();
+    return false;
+  }
 }
 
 record.addEventListener("click", async () => {
@@ -423,6 +521,9 @@ record.addEventListener("click", async () => {
     });
     recorder.addEventListener("error", () => {
       failed = true;
+      stopRequested = true;
+      recognitionSetupGeneration += 1;
+      try { speechRecognition?.abort(); } catch { /* Recognition may already have stopped. */ }
       showError("Recording was interrupted. Please try again.");
       releaseMicrophone();
       stop.disabled = true;
@@ -430,25 +531,36 @@ record.addEventListener("click", async () => {
       startInterview.disabled = false;
       element("status").textContent = "Recording interrupted";
     });
-    recorder.addEventListener("stop", () => {
+    recorder.addEventListener("stop", async () => {
       // The final dataavailable event comes before stop, so all chunks are ready.
-      releaseMicrophone();
       stop.disabled = true;
-      record.disabled = false;
-      startInterview.disabled = false;
+      startInterview.disabled = true;
       if (failed) return;
       const blob = new Blob(chunks, {type: recorder.mimeType || chunks[0]?.type || "audio/webm"});
       chunks = [];
       if (!blob.size) {
+        releaseMicrophone();
         showError("No audio was captured. Please record again.");
         element("status").textContent = "No recording captured";
+        record.disabled = false;
+        startInterview.disabled = false;
         return;
       }
-      clearPlayback();
+      const recognitionComplete = speechRecognition
+        ? Promise.race([speechRecognitionDone, new Promise((resolve) => setTimeout(resolve, 2500))])
+        : Promise.resolve();
+      await recognitionComplete;
+      releaseMicrophone();
       recordedBlob = blob;
       transcribe.disabled = blob.size > MAX_AUDIO_BYTES;
       if (blob.size > MAX_AUDIO_BYTES) {
         element("transcript-status").textContent = "This clip exceeds 24 MiB. Record a shorter clip to transcribe it.";
+        element("live-caption").hidden = true;
+        element("status").textContent = "Recording is too large to transcribe";
+        showError("This clip exceeds 24 MiB. Record a shorter answer.");
+        record.disabled = false;
+        startInterview.disabled = false;
+        return;
       }
       recordingUrl = URL.createObjectURL(blob);
       audio.src = recordingUrl;
@@ -456,12 +568,17 @@ record.addEventListener("click", async () => {
       const extension = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
       element("download").download = `backtalk-recording.${extension}`;
       element("playback").hidden = false;
-      element("status").textContent = "Ready to listen";
-      element("hint").textContent = "Play it back below, or record a new take.";
+      element("status").textContent = "Finalizing your transcript…";
+      element("hint").textContent = "Your final transcript will be sent to the interviewer automatically.";
+      element("live-caption").hidden = true;
       record.textContent = "● Record again";
+      autoSendAfterTranscription = true;
+      if (!transcribe.disabled) transcribe.click();
     });
-    recorder.start();
     clearPlayback();
+    stopRequested = false;
+    const recognitionGeneration = ++recognitionSetupGeneration;
+    recorder.start();
     startedAt = Date.now();
     updateTimer();
     clock = setInterval(updateTimer, 250);
@@ -469,8 +586,20 @@ record.addEventListener("click", async () => {
     stop.disabled = false;
     finishInterview.disabled = true;
     element("status").textContent = "Recording your voice";
-    element("hint").textContent = "Take your time. Press Stop when you’re finished.";
+    element("hint").textContent = "Speak naturally. Stop once when you finish; Backtalk transcribes and sends your answer.";
+    element("live-caption").hidden = false;
+    element("live-caption-text").textContent = "Listening for speech…";
+    record.disabled = true;
+    startOnDeviceRecognition(stream.getAudioTracks()[0], recognitionGeneration).then((ready) => {
+      if (!ready && generationStillRecording(recognitionGeneration)) {
+        element("status").textContent = "Live captions unavailable; final transcription will run when you stop.";
+        element("live-caption-text").textContent = "Live captions are not available in this browser. Your final transcript will appear when you stop.";
+      }
+    });
   } catch (error) {
+    stopRequested = true;
+    recognitionSetupGeneration += 1;
+    try { speechRecognition?.abort(); } catch { /* Recognition may not have started. */ }
     releaseMicrophone();
     record.disabled = false;
     startInterview.disabled = false;
@@ -485,6 +614,10 @@ record.addEventListener("click", async () => {
     updateSendButton();
   }
 });
+
+function generationStillRecording(generation) {
+  return generation === recognitionSetupGeneration && recorder?.state === "recording" && !stopRequested;
+}
 
 transcribe.addEventListener("click", async () => {
   if (!recordedBlob || transcriptionRequest) return;
@@ -510,28 +643,51 @@ transcribe.addEventListener("click", async () => {
     if (typeof result.text !== "string") throw new Error("The server returned an invalid transcript. Please retry.");
     if (transcriptionRequest !== controller) return;
     element("transcript").value = result.text;
+    transcriptSent = false;
     clipSubmitted = false;
     rawTranscript = result.raw_text || result.text;
     element("raw-transcript").textContent = rawTranscript;
     updateSendButton();
     element("transcript-panel").hidden = false;
-    element("transcript-status").textContent = result.text ? "Review your answer, then send it to the interviewer." : "No speech recognized. Try a clearer recording.";
+    element("transcript-status").textContent = result.text
+      ? autoSendAfterTranscription ? "Final transcript ready. Sending your answer…" : "Final transcript ready."
+      : "No speech recognized. Try recording again.";
+    if (result.text && autoSendAfterTranscription) {
+      autoSendAfterTranscription = false;
+      transcribe.hidden = true;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      sendAnswer.click();
+    } else if (!result.text) {
+      autoSendAfterTranscription = false;
+      record.disabled = false;
+      startInterview.disabled = false;
+    } else {
+      transcribe.hidden = true;
+    }
   } catch (error) {
     if (transcriptionRequest !== controller) return;
     element("transcript-status").textContent = "Transcription failed. Your recording is still available.";
+    transcribe.hidden = false;
+    record.disabled = false;
+    startInterview.disabled = false;
     showError(error.name === "AbortError" ? "Transcription timed out. Please retry." : error.message);
   } finally {
     clearTimeout(timeout);
     if (transcriptionRequest === controller) {
       transcriptionRequest = null;
       transcribe.disabled = !recordedBlob || recordedBlob.size > MAX_AUDIO_BYTES;
+      if (recordedBlob && !autoSendAfterTranscription) transcribe.textContent = "Retry transcription";
     }
   }
 });
 
 stop.addEventListener("click", () => {
   stop.disabled = true;
-  element("status").textContent = "Finishing recording…";
+  record.disabled = true;
+  stopRequested = true;
+  recognitionSetupGeneration += 1;
+  element("status").textContent = "Finishing speech recognition…";
+  try { speechRecognition?.stop(); } catch { /* The recognition service may already be stopping. */ }
   if (recorder?.state !== "inactive") recorder.stop();
 });
 
@@ -545,6 +701,9 @@ element("discard").addEventListener("click", () => {
 
 window.addEventListener("pagehide", () => {
   stopInterviewerSpeech();
+  stopRequested = true;
+  recognitionSetupGeneration += 1;
+  try { speechRecognition?.abort(); } catch { /* Recognition may already have stopped. */ }
   if (recorder?.state === "recording") recorder.stop();
   releaseMicrophone();
   clearPlayback();

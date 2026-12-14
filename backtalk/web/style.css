@@ -38,6 +38,9 @@
 .voice-heading h3{margin:12px 0 4px;font-size:19px}
 .voice-heading .privacy-note{margin:0}
 .voice-workspace .status-row{margin-top:16px;font-size:10px}
+.live-caption{margin:12px 0 2px;padding:11px 13px;border:1px solid rgba(159,178,226,.17);border-radius:12px;background:rgba(8,13,27,.56)}
+.live-caption>span{color:#9ca7c1;font-size:8px;letter-spacing:1.4px}
+.live-caption p{min-height:18px;margin:6px 0 0;color:#e7eafa;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
 .voice-workspace .local{font-size:8px;letter-spacing:1px}
 .voice-workspace .voice-wave{height:55px;margin:7px auto 0}
 .voice-workspace .display #indicator{font-size:28px}
