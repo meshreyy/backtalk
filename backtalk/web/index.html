@@ -103,7 +103,13 @@
             <div class="panel-kicker"><span>02 / 03</span><span>INTERVIEW SESSION</span></div>
             <div class="playback-heading"><h3>Your project interview</h3><button id="start-interview" class="button button-secondary" type="button">Start interview <span aria-hidden="true">↗</span></button></div>
             <p id="interview-status" class="live-status" role="status" aria-live="polite">Review a project and role above, then start your interview.</p>
-            <article class="current-question" aria-live="polite" aria-atomic="true"><span class="current-question-label"><i></i> INTERVIEWER ASKS</span><p id="current-question">Start the interview to see your first question.</p></article>
+            <article class="current-question" aria-live="polite" aria-atomic="true"><span class="current-question-label"><i></i> INTERVIEWER ASKS</span><p id="current-question">Start the interview to see your first question.</p>
+              <div class="speech-controls">
+                <label><input id="speak-interviewer" type="checkbox" checked> Read interviewer aloud</label>
+                <div><button id="replay-interviewer" class="text-button" type="button" disabled>Replay aloud</button><button id="stop-interviewer" class="text-button" type="button" hidden>Stop speaking</button></div>
+              </div>
+              <p id="speech-status" class="speech-status" aria-live="polite">Uses a voice available in your browser.</p>
+            </article>
             <details class="conversation-history"><summary>Conversation history</summary><ol id="conversation" aria-label="Conversation"></ol></details>
             <div class="interview-actions">
               <div><span class="soft-limit"><i></i> FIVE ANSWERS SUGGESTED</span><p class="privacy-note">Continue or finish when you’re ready.</p></div>

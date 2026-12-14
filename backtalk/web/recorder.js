@@ -17,6 +17,13 @@ let pendingTurn = null;
 const sendAnswer = element("send-answer");
 const startInterview = element("start-interview");
 const finishInterview = element("finish-interview");
+const speakInterviewerToggle = element("speak-interviewer");
+const replayInterviewer = element("replay-interviewer");
+const stopInterviewer = element("stop-interviewer");
+const speechStatus = element("speech-status");
+const speechAvailable = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+let latestInterviewerText = "";
+let speechGeneration = 0;
 let answersReceived = 0;
 let rawTranscript = "";
 let clipSubmitted = false;
@@ -177,6 +184,62 @@ function renderInterview(result) {
   updateSendButton();
 }
 
+function stopInterviewerSpeech() {
+  speechGeneration += 1;
+  if (speechAvailable) window.speechSynthesis.cancel();
+  stopInterviewer.hidden = true;
+  speechStatus.textContent = "Uses a voice available in your browser.";
+}
+
+function speakInterviewer(text, force = false) {
+  if (!speechAvailable || (!force && !speakInterviewerToggle.checked) || !text) return;
+  stopInterviewerSpeech();
+  const generation = speechGeneration;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = navigator.language || "en-US";
+  utterance.rate = 0.96;
+  utterance.onstart = () => {
+    if (generation !== speechGeneration) return;
+    stopInterviewer.hidden = false;
+    speechStatus.textContent = "Interviewer is speaking.";
+  };
+  utterance.onend = () => {
+    if (generation !== speechGeneration) return;
+    stopInterviewer.hidden = true;
+    speechStatus.textContent = "Uses a voice available in your browser.";
+  };
+  utterance.onerror = (event) => {
+    if (generation !== speechGeneration) return;
+    stopInterviewer.hidden = true;
+    speechStatus.textContent = event.error === "canceled" || event.error === "interrupted"
+      ? "Speech stopped."
+      : "Could not play speech. Use Replay aloud to try again.";
+  };
+  speechStatus.textContent = "Preparing interviewer audio…";
+  window.speechSynthesis.speak(utterance);
+}
+
+function updateInterviewerSpeech(result, shouldSpeak = true) {
+  const latest = [...(result.messages || [])].reverse().find((message) => message.role === "assistant");
+  latestInterviewerText = latest?.content || "";
+  replayInterviewer.disabled = !speechAvailable || !latestInterviewerText;
+  if (shouldSpeak) speakInterviewer(latestInterviewerText);
+}
+
+if (!speechAvailable) {
+  speakInterviewerToggle.checked = false;
+  speakInterviewerToggle.disabled = true;
+  replayInterviewer.disabled = true;
+  speechStatus.textContent = "Speech playback is not available in this browser.";
+}
+
+speakInterviewerToggle.addEventListener("change", () => {
+  if (speakInterviewerToggle.checked) speakInterviewer(latestInterviewerText, true);
+  else stopInterviewerSpeech();
+});
+replayInterviewer.addEventListener("click", () => speakInterviewer(latestInterviewerText, true));
+stopInterviewer.addEventListener("click", stopInterviewerSpeech);
+
 startInterview.addEventListener("click", async () => {
   if (interviewBusy) return;
   interviewBusy = true;
@@ -188,6 +251,7 @@ startInterview.addEventListener("click", async () => {
     sessionId = result.session_id;
     pendingTurn = null;
     renderInterview(result);
+    updateInterviewerSpeech(result);
     startInterview.textContent = "New interview";
     element("interview-status").textContent += ` Project: ${result.project}`;
     element("step-interview").scrollIntoView({
@@ -230,6 +294,7 @@ sendAnswer.addEventListener("click", async () => {
     }
     const result = await interviewApi("/api/interview/answer", {session_id: sessionId, ...pendingTurn});
     renderInterview(result);
+    updateInterviewerSpeech(result);
     pendingTurn = null;
     clipSubmitted = true;
     element("transcript").value = "";
@@ -270,6 +335,7 @@ finishInterview.addEventListener("click", async () => {
     return;
   }
   interviewBusy = true;
+  stopInterviewerSpeech();
   startInterview.disabled = true;
   record.disabled = true;
   transcribe.disabled = true;
@@ -338,6 +404,7 @@ function updateTimer() {
 }
 
 record.addEventListener("click", async () => {
+  stopInterviewerSpeech();
   record.disabled = true;
   finishInterview.disabled = true;
   startInterview.disabled = true;
@@ -477,6 +544,7 @@ element("discard").addEventListener("click", () => {
 });
 
 window.addEventListener("pagehide", () => {
+  stopInterviewerSpeech();
   if (recorder?.state === "recording") recorder.stop();
   releaseMicrophone();
   clearPlayback();
