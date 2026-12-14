@@ -2,7 +2,7 @@
 
 **Practice explaining the work you have actually built.** Backtalk turns a resume and one selected project into a technical interview. You speak one answer at a time, review its transcript, and get a short debrief when you decide to finish.
 
-> **Current build:** resume-led project review, browser recording and playback, Groq speech-to-text, adaptive text follow-ups, and a brief evidence-based practice debrief. The interviewer does not speak yet, and the session is not a live audio stream.
+> **Current build:** resume-led project review, browser recording and playback, Groq speech-to-text, adaptive follow-ups, browser voice playback for interviewer turns, and a brief evidence-based practice debrief. The session is turn-based, not a live audio stream.
 
 ## The experience
 
@@ -47,6 +47,7 @@ flowchart LR
     Clip[Local audio Blob]
     Transcript[Editable transcript]
     UI[Question and debrief]
+    Voice[Browser speech output]
   end
 
   subgraph Server[Python localhost server]
@@ -67,6 +68,7 @@ flowchart LR
   STT --> Clean --> Transcript
   Transcript -->|only after review and Send answer| Session
   Session --> LLM --> Session --> UI
+  UI -->|Read interviewer aloud| Voice
   Session --> LLM --> Evidence --> UI
 ```
 
@@ -94,9 +96,10 @@ sequenceDiagram
   App->>LLM: Project, role, and conversation context
   LLM-->>App: Intent or next question
   App-->>Page: Updated conversation
+  Page->>Page: Speak latest interviewer turn (optional)
 ```
 
-The model classifies each submitted turn as an **answer**, a **question**, or **unclear**. It answers candidate questions without counting them as interview answers. If it cannot understand a turn, it asks for a rephrase. Only answer turns increase the answer count. Five answers is a suggested target; you can continue or finish when you choose.
+The model classifies each submitted turn as an **answer**, a **question**, or **unclear**. It answers candidate questions without counting them as interview answers. If it cannot understand a turn, it asks for a rephrase. Only answer turns increase the answer count. Five answers is a suggested target; you can continue or finish when you choose. By default, the browser reads each interviewer turn aloud. You can turn this off, replay the latest turn, or stop playback.
 
 ### Resume to interview
 
@@ -110,7 +113,7 @@ The model classifies each submitted turn as an **answer**, a **question**, or **
 
 | Piece | Responsibility |
 | --- | --- |
-| `backtalk/web/` | Resume and role review, recorder UI, transcript editing, interview display, and visual effects. |
+| `backtalk/web/` | Resume and role review, recorder UI, transcript editing, interview display, browser speech playback, and visual effects. |
 | `backtalk/recorder.py` | Local HTTP server, browser API routes, request limits, and input validation. |
 | `backtalk/resumes.py` | In-memory resume parsing, project/role extraction, and evidence checks. |
 | `backtalk/transcription.py` | Audio upload to Groq and hesitation-word cleanup. |
@@ -125,6 +128,7 @@ The model classifies each submitted turn as an **answer**, a **question**, or **
 - **Turn** is one submitted answer or question in the conversation.
 - **Session** is the server-side state for one interview: selected project, role, and conversation history.
 - **Grounding** means questions use reviewed project details and conversation evidence instead of inventing project facts.
+- **Speech synthesis** means the browser turns interviewer text into audio with its available voice. Backtalk does not send interviewer text to a Groq text-to-speech endpoint; voice availability and processing depend on the browser and device.
 
 ## Data and current limits
 
@@ -133,7 +137,7 @@ The model classifies each submitted turn as an **answer**, a **question**, or **
 - Sessions live in server memory for up to one hour and are cleared when the server restarts. Refreshing the page loses access to an active session.
 - Transcript cleanup removes isolated hesitation words such as “um” and “uh”; it does not rewrite the meaning of an answer.
 - The debrief is practice guidance, not a hiring verdict or an independently verified skills assessment.
-- The agent returns text only. Spoken interviewer responses, real-time streaming, user accounts, and persistent interview history are not implemented.
+- The interviewer creates text responses, which the browser can read aloud. Real-time audio streaming, user accounts, and persistent interview history are not implemented.
 
 ## Text-only CLI
 
