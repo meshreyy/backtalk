@@ -1,6 +1,6 @@
 # Backtalk
 
-**Practice explaining the work you have actually built.** Backtalk turns a resume and one selected project into a technical interview. You speak one answer at a time, review its transcript, and get a short debrief when you decide to finish.
+**Practice explaining the work you have actually built.** Backtalk turns a resume and one selected project into a technical interview. Speak one answer at a time, see live words while you talk when your browser supports on-device recognition, and get a short debrief when you decide to finish.
 
 > **Current build:** resume-led project review, browser recording and playback, Groq speech-to-text, adaptive follow-ups, browser voice playback for interviewer turns, and a brief evidence-based practice debrief. The session is turn-based, not a live audio stream.
 
@@ -18,7 +18,7 @@ The app extracts project drafts and the target role from the resume. You choose 
 
 ### 2–3. Interview and voice
 
-The question, conversation, and recording controls share one workspace. Record an answer, transcribe it, review the words, and send the text when it is ready. This screenshot shows the workspace before the interview starts.
+The question, conversation, and recording controls share one workspace. Start recording, speak while live words appear, then stop once. Backtalk finalizes the transcript and submits it to the interviewer automatically. This screenshot shows the workspace before the interview starts.
 
 ![Interview question and voice controls](docs/screenshots/interview-workspace.jpg)
 
@@ -45,7 +45,8 @@ flowchart LR
     Review[Review project and role]
     Mic[Microphone]
     Clip[Local audio Blob]
-    Transcript[Editable transcript]
+    Live[On-device live words]
+    Transcript[Final transcript]
     UI[Question and debrief]
     Voice[Browser speech output]
   end
@@ -64,15 +65,17 @@ flowchart LR
   end
 
   File --> Parse --> Extract --> Review --> Session
-  Mic --> Clip -->|only when Transcribe is clicked| STT
+  Mic --> Clip
+  Mic -->|during recording, when supported| Live
+  Clip -->|once when recording stops| STT
   STT --> Clean --> Transcript
-  Transcript -->|only after review and Send answer| Session
+  Transcript -->|automatic submission| Session
   Session --> LLM --> Session --> UI
   UI -->|Read interviewer aloud| Voice
   Session --> LLM --> Evidence --> UI
 ```
 
-The browser asks for microphone access only when you record. It creates an audio **Blob** (a temporary in-memory file) and keeps it available for playback. The audio stays in the browser until you choose **Transcribe**. Then the Python server sends it to Groq. The server also keeps the API key; the browser never receives it.
+The browser asks for microphone access only when you record. It creates an audio **Blob** (a temporary in-memory file) for playback and, when supported, runs speech recognition on the microphone locally at the same time. These live words are provisional. When you stop, Backtalk sends the clip once to Groq for the final transcript. It displays that text and submits it to the interviewer automatically. The server keeps the API key; the browser never receives it. Browsers without local speech recognition still send the final clip to Groq on Stop, but they do not show live words.
 
 ### One spoken turn
 
@@ -84,15 +87,16 @@ sequenceDiagram
   participant STT as Groq speech model
   participant LLM as Groq chat model
 
-  You->>Page: Record and stop
-  Page->>Page: Store clip as a local Blob
-  You->>Page: Click Transcribe
+  You->>Page: Click Record
+  Page->>Page: Record clip and recognize speech locally (if supported)
+  Page-->>You: Show provisional live words
+  You->>Page: Click Stop once
   Page->>App: Upload audio bytes
   App->>STT: Request speech-to-text
   STT-->>App: Transcript
   App-->>Page: Cleaned and original text
-  You->>Page: Review or edit, then send
-  Page->>App: Send reviewed text and session ID
+  Page-->>You: Show final transcript
+  Page->>App: Automatically send transcript and session ID
   App->>LLM: Project, role, and conversation context
   LLM-->>App: Intent or next question
   App-->>Page: Updated conversation
@@ -107,7 +111,7 @@ The model classifies each submitted turn as an **answer**, a **question**, or **
 2. The server extracts text from the PDF, DOCX, or TXT in memory and sends that text to Groq to identify project drafts and a role title found in the resume.
 3. You select a project, review or edit its details, and correct the role title if needed. The project description grounds the questions; the role guides their focus.
 4. Starting an interview creates a separate in-memory session. The opening question is **“What does your project do?”** Later questions adapt to your answers.
-5. You record, transcribe, review, and send each turn. When you finish, the debrief highlights a few strengths and areas to practice, based on what you said.
+5. You record while provisional words appear on-device when supported. Stop once; Groq returns the final transcript and Backtalk submits it automatically. When you finish, the debrief highlights a few strengths and areas to practice, based on what you said.
 
 ### The pieces
 
@@ -124,7 +128,7 @@ The model classifies each submitted turn as an **answer**, a **question**, or **
 ### Terms used in the code
 
 - **STT** means speech-to-text: the speech model turns an audio clip into words.
-- **Transcript** is the text returned by STT. You can correct it before sending it.
+- **Live transcript** is provisional text from browser speech recognition while you speak. **Final transcript** is the cleaned text from Groq after you stop; Backtalk submits it automatically.
 - **Turn** is one submitted answer or question in the conversation.
 - **Session** is the server-side state for one interview: selected project, role, and conversation history.
 - **Grounding** means questions use reviewed project details and conversation evidence instead of inventing project facts.
@@ -133,7 +137,7 @@ The model classifies each submitted turn as an **answer**, a **question**, or **
 ## Data and current limits
 
 - The server parses resumes in memory; it does not save resume files, recordings, transcripts, or interview sessions to disk.
-- Resume text is sent to Groq when you request project extraction. Audio is sent when you click **Transcribe**. Reviewed project context and submitted text are sent when you start or continue an interview. Groq provider data policies apply.
+- Resume text is sent to Groq when you request project extraction. Live speech recognition runs on-device when the browser supports it. When you stop, the audio clip is sent once to Groq for final transcription; the final transcript and reviewed project context are sent to the interview model automatically. Groq provider data policies apply.
 - Sessions live in server memory for up to one hour and are cleared when the server restarts. Refreshing the page loses access to an active session.
 - Transcript cleanup removes isolated hesitation words such as “um” and “uh”; it does not rewrite the meaning of an answer.
 - The debrief is practice guidance, not a hiring verdict or an independently verified skills assessment.

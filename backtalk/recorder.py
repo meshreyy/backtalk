@@ -139,7 +139,7 @@ def main():
             server.sessions = sessions
             print("Voice recorder: http://localhost:{}".format(server.server_port), flush=True)
             print("Groq model: {}".format(model_name), flush=True)
-            print("Press Ctrl+C to stop. Transcribe sends audio to Groq; no recordings are saved locally.", flush=True)
+            print("Press Ctrl+C to stop. When you stop recording, one audio clip is sent to Groq for final transcription; no recordings are saved locally.", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         print("\nRecorder server stopped.")
