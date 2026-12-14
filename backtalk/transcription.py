@@ -29,7 +29,7 @@ class TranscriptionError(Exception):
 
 def transcribe(audio, content_type, api_key, model="whisper-large-v3-turbo"):
     if not api_key:
-        raise TranscriptionError("Set GROQ_API_KEY in the terminal that starts the recorder, then restart it.", 503)
+        raise TranscriptionError("Add GROQ_API_KEY to .env or the server environment, then restart the recorder.", 503)
     boundary = "backtalk-" + uuid.uuid4().hex
     # Groq accepts multipart/form-data: named text fields plus a binary file.
     parts = []
@@ -50,7 +50,7 @@ def transcribe(audio, content_type, api_key, model="whisper-large-v3-turbo"):
     except urllib.error.HTTPError as exc:
         details = {
             400: "The speech model could not read this recording. Try recording a longer, clear clip.",
-            401: "Groq rejected the API key. Check GROQ_API_KEY and restart the server.",
+            401: "Groq rejected the key. Save a fresh key with python3 -m backtalk.setup_groq_key, then restart the server.",
             403: "Groq denied access. Check your account permissions and network restrictions.",
             404: "Speech model unavailable. Check GROQ_STT_MODEL and your Groq model access.",
             413: "Groq rejected the recording size. Try a shorter clip.",

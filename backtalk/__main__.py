@@ -7,9 +7,11 @@ from pathlib import Path
 
 from .core import Interview
 from .providers import DemoModel, GroqModel, OpenAIModel
+from .config import load_local_env
 
 
 def main():
+    load_local_env()
     parser = argparse.ArgumentParser(description="Practice explaining a project, one question at a time.")
     parser.add_argument("--profile", type=Path, default=Path("examples/project.json"))
     parser.add_argument("--focus", default="technical deep dive")

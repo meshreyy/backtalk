@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .transcription import AUDIO_TYPES, MAX_AUDIO_BYTES, TranscriptionError, clean_transcript, transcribe
 from .providers import GroqModel
+from .config import load_local_env
 from .sessions import Sessions
 from .resumes import MAX_RESUME_BYTES, extract_projects, project_profile, resume_text
 
@@ -72,12 +73,12 @@ class RecorderHandler(SimpleHTTPRequestHandler):
                 raise ValueError("Expected a JSON object.")
             if self.path.endswith("/start"):
                 if not os.environ.get("GROQ_API_KEY", "").strip():
-                    return self.reply(503, {"error": "Set GROQ_API_KEY and restart the server."})
+                    return self.reply(503, {"error": "Run python3 -m backtalk.setup_groq_key once, then restart the server."})
                 result = self.server.sessions.start(project_profile(data.get("project")),
                                                     data.get("role_brief"))
             else:
                 if not os.environ.get("GROQ_API_KEY", "").strip():
-                    return self.reply(503, {"error": "Set GROQ_API_KEY and restart the server."})
+                    return self.reply(503, {"error": "Run python3 -m backtalk.setup_groq_key once, then restart the server."})
                 if self.path.endswith("/finish"):
                     result = self.server.sessions.finish(data.get("session_id"))
                 else:
@@ -97,7 +98,7 @@ class RecorderHandler(SimpleHTTPRequestHandler):
             if not 0 < size <= MAX_RESUME_BYTES:
                 return self.reply(413, {"error": "Upload a nonempty resume smaller than 5 MiB."})
             if not os.environ.get("GROQ_API_KEY", "").strip():
-                return self.reply(503, {"error": "Set GROQ_API_KEY and restart the server."})
+                return self.reply(503, {"error": "Run python3 -m backtalk.setup_groq_key once, then restart the server."})
             kind = self.headers.get("X-Resume-Type", "")
             if kind not in ("pdf", "docx", "txt"):
                 raise ValueError("Choose a PDF, DOCX, or TXT resume.")
@@ -117,6 +118,7 @@ class RecorderHandler(SimpleHTTPRequestHandler):
 
 
 def main():
+    load_local_env()
     parser = argparse.ArgumentParser(description="Open Backtalk's local voice recorder.")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--questions", type=int, default=5)

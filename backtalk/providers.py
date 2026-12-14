@@ -92,7 +92,7 @@ class GroqModel:
             elif exc.code == 403:
                 detail = "Access denied. Check Groq organization and model permissions, and network restrictions."
             elif exc.code == 401:
-                detail = "Authentication failed. Set a valid GROQ_API_KEY."
+                detail = "Authentication failed. Save a fresh key with python3 -m backtalk.setup_groq_key, then restart the server."
             elif exc.code == 429:
                 detail = "Rate or quota limit reached. Wait before retrying and check your Groq limits."
             elif exc.code == 400:
