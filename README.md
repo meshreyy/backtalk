@@ -24,15 +24,15 @@ The question, conversation, and recording controls share one workspace. Record a
 
 ## Run it locally
 
-You need Python 3.9+, a Groq API key, and an internet connection for resume extraction, transcription, interview follow-ups, and feedback. API use may incur charges.
+You need Python 3.9+ and an internet connection for resume extraction, transcription, interview follow-ups, and feedback. API use may incur charges. Save a Groq key once; the setup prompt hides your input and writes it to the ignored, owner-only `.env` file:
 
 ```sh
 python3 -m pip install -r requirements.txt
-export GROQ_API_KEY="your-groq-api-key"
+python3 -m backtalk.setup_groq_key
 python3 -m backtalk.recorder --port 8001
 ```
 
-Open [http://localhost:8001](http://localhost:8001). To stop the server, press **Ctrl+C** in that terminal. If the port is already in use, stop the process that owns it or start with another port, for example `--port 8002`.
+Enter the key at the hidden prompt. The recorder and text CLI load `.env` automatically on startup; no `export` is needed each time. Environment variables that are already set take precedence. The key is not written to source files or committed to Git. Open [http://localhost:8001](http://localhost:8001). To stop the server, press **Ctrl+C** in that terminal. If the port is already in use, stop the process that owns it or start with another port, for example `--port 8002`.
 
 For a sample resume, use [`examples/sample_backend_resume.txt`](examples/sample_backend_resume.txt). The app accepts PDF, DOCX, or UTF-8 TXT resumes up to 5 MiB. Scanned PDFs need OCR first; OCR is not included.
 
@@ -147,7 +147,7 @@ The original command-line flow is still available:
 python3 -m backtalk --demo --questions 3
 ```
 
-For provider-backed practice, configure `OPENAI_API_KEY` or `GROQ_API_KEY`, then run `python3 -m backtalk --provider groq --questions 5`. See [`examples/project.json`](examples/project.json) for the project profile format. The CLI does not automatically load `.env` files.
+For provider-backed practice, configure `OPENAI_API_KEY` or save a Groq key with `python3 -m backtalk.setup_groq_key`, then run `python3 -m backtalk --provider groq --questions 5`. The CLI loads the project `.env` file automatically. See [`examples/project.json`](examples/project.json) for the project profile format.
 
 ## Next direction
 
